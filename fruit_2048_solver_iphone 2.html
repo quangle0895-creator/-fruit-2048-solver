@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Fruit 2048 Solver</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#15100d;color:#fff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+.app{max-width:520px;margin:auto;padding:16px}.box{background:#29201b;border-radius:20px;padding:16px}
+h1{margin:0;font-size:23px}.sub{color:#cdbdaa;font-size:13px;margin:6px 0 14px}
+.board{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;background:#60432e;padding:8px;border-radius:15px}
+.cell{border:0;border-radius:11px;aspect-ratio:1;font-size:27px;font-weight:800;color:#fff;background:#3d2d23}
+.cell.v1{background:#754426}.cell.v2{background:#80562a}.cell.v3{background:#89652e}.cell.v4{background:#816e32}.cell.v5{background:#6e6338}.cell.v6{background:#53633d}.cell.v7{background:#426449}.cell.v8{background:#405a6c}.cell.v9{background:#50507a}.cell.v10{background:#68467c}.cell.v11{background:#7a4061}.cell.v12{background:#a04d32}
+button{border:0;border-radius:12px;padding:13px 9px;background:#4a3528;color:#fff;font-weight:800;font-size:15px;min-height:48px}
+.primary{background:#ffb52e;color:#24170c}.danger{background:#71352c}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:9px}
+.dir{text-align:center;font-size:38px;font-weight:900;color:#ffb52e;height:54px;padding-top:4px}
+.status{text-align:center;min-height:40px;color:#f7dfc1;font-size:14px}
+.note{font-size:12px;color:#bda996;line-height:1.5;margin-top:12px}
+</style>
+</head>
+<body>
+<div class="app"><div class="box">
+<h1>🍎 Fruit 2048 Solver</h1>
+<div class="sub">4×4 • 1+1→2 • … • 11+11→12</div>
+
+<div class="grid2">
+<button class="primary" id="solve">🧠 TÍNH NƯỚC</button>
+<button id="demo">📋 BÀN MẪU</button>
+</div>
+
+<div id="board" class="board"></div>
+<div id="dir" class="dir">—</div>
+<div id="status" class="status">Chạm vào ô để nhập số. Mỗi lần chạm tăng 0 → 1 → 2… → 12.</div>
+
+<div class="grid2">
+<button onclick="doMove('L')">⬅️ TRÁI</button>
+<button onclick="doMove('R')">➡️ PHẢI</button>
+<button onclick="doMove('U')">⬆️ LÊN</button>
+<button onclick="doMove('D')">⬇️ XUỐNG</button>
+</div>
+
+<div class="grid2">
+<button id="add">➕ THÊM Ô MỚI</button>
+<button class="danger" id="clear">🗑️ XÓA</button>
+</div>
+
+<div class="note">
+Sau khi vuốt trong game thật, hãy nhập ô mới xuất hiện bằng cách chạm vào ô tương ứng. 
+Bản này không tự giả định vị trí ô mới vì trò event có thể có luật sinh ô khác 2048 chuẩn.
+</div>
+</div></div>
+
+<script>
+let A=Array(16).fill(0),MAX=12;
+const board=document.getElementById('board'),dir=document.getElementById('dir'),status=document.getElementById('status');
+
+function render(){
+ board.innerHTML='';
+ A.forEach((v,i)=>{
+   const b=document.createElement('button');
+   b.className='cell '+(v?'v'+v:'');
+   b.textContent=v||'·';
+   b.onclick=()=>{A[i]=(A[i]+1)%(MAX+1);render()};
+   board.appendChild(b);
+ });
+}
+function slide(q){
+ let x=q.filter(v=>v),o=[],merge=0,score=0;
+ for(let i=0;i<x.length;i++){
+   if(i+1<x.length&&x[i]===x[i+1]){
+     let n=Math.min(MAX,x[i]+1);o.push(n);merge++;score+=n*n;i++;
+   }else o.push(x[i]);
+ }
+ while(o.length<4)o.push(0);
+ return {o,merge,score,changed:o.some((v,i)=>v!==q[i])};
+}
+function move(a,d){
+ let g=Array.from({length:4},(_,r)=>a.slice(r*4,r*4+4)),merge=0,score=0,changed=false;
+ if(d==='L'||d==='R'){
+   for(let r=0;r<4;r++){
+     let q=g[r].slice();if(d==='R')q.reverse();
+     let z=slide(q);if(d==='R')z.o.reverse();
+     g[r]=z.o;merge+=z.merge;score+=z.score;changed|=z.changed;
+   }
+ }else{
+   for(let c=0;c<4;c++){
+     let q=[0,1,2,3].map(r=>g[r][c]);if(d==='D')q.reverse();
+     let z=slide(q);if(d==='D')z.o.reverse();
+     for(let r=0;r<4;r++)g[r][c]=z.o[r];
+     merge+=z.merge;score+=z.score;changed|=z.changed;
+   }
+ }
+ return {a:g.flat(),merge,score,changed};
+}
+function empty(x){return x.reduce((n,v)=>n+(v===0),0)}
+function evaluate(x){
+ let e=empty(x),m=Math.max(...x),g=Array.from({length:4},(_,r)=>x.slice(r*4,r*4+4)),s=0;
+ for(let r=0;r<4;r++)for(let c=0;c<4;c++){
+   if(!g[r][c])continue;
+   s+=g[r][c]*((r===0&&c===0)?5:1);
+   if(c<3&&g[r][c+1])s-=Math.abs(g[r][c]-g[r][c+1])*2;
+   if(r<3&&g[r+1][c])s-=Math.abs(g[r][c]-g[r+1][c])*2;
+ }
+ if([0,3,12,15].includes(x.indexOf(m)))s+=m*35;
+ if(m>=12)s+=100000;
+ return e*100+s*2;
+}
+function look(x,depth){
+ if(depth===0)return evaluate(x);
+ let best=-1e99;
+ for(const d of ['L','R','U','D']){
+   const z=move(x,d);if(!z.changed)continue;
+   const spots=[];z.a.forEach((v,i)=>{if(v===0)spots.push(i)});
+   let val=0;
+   if(!spots.length)val=evaluate(z.a);
+   else{
+     for(const i of spots){let b=z.a.slice();b[i]=1;val+=look(b,depth-1)}
+     val/=spots.length;
+   }
+   val+=z.score*8+z.merge*100;
+   if(val>best)best=val;
+ }
+ return best;
+}
+function choose(){
+ let best=-1e99,answer=null;
+ for(const d of ['L','R','U','D']){
+   const z=move(A,d);if(!z.changed)continue;
+   const spots=[];z.a.forEach((v,i)=>{if(v===0)spots.push(i)});
+   let val=0;
+   if(!spots.length)val=evaluate(z.a);
+   else{
+     const step=spots.length>10?2:1;
+     let count=0;
+     for(let k=0;k<spots.length;k+=step){let b=z.a.slice();b[spots[k]]=1;val+=look(b,2);count++}
+     val/=count;
+   }
+   val+=z.score*8+z.merge*100;
+   if(val>best){best=val;answer=d}
+ }
+ return answer;
+}
+function text(d){return ({L:'⬅️ TRÁI',R:'➡️ PHẢI',U:'⬆️ LÊN',D:'⬇️ XUỐNG'})[d]||'—'}
+document.getElementById('solve').onclick=()=>{
+ const d=choose();
+ dir.textContent=text(d);
+ status.textContent=d?'Nên vuốt '+text(d)+'. Sau đó cập nhật ô mới xuất hiện.':'Không còn nước đi hợp lệ.';
+};
+function doMove(d){
+ const z=move(A,d);
+ if(!z.changed){status.textContent='Hướng này không làm thay đổi bàn.';return}
+ A=z.a;render();dir.textContent=text(d);
+ status.textContent='Đã mô phỏng '+text(d)+'. Hãy thêm ô mới xuất hiện trên bàn thật.';
+}
+document.getElementById('demo').onclick=()=>{
+ A=[0,8,8,6,0,1,4,1,0,0,0,3,1,0,0,1];
+ render();dir.textContent='—';status.textContent='Đã nạp đúng bàn 4×4 bạn gửi.';
+};
+document.getElementById('add').onclick=()=>{
+ const e=A.map((v,i)=>v===0?i:-1).filter(i=>i>=0);
+ if(!e.length)return;
+ A[e[Math.floor(Math.random()*e.length)]]=1;render();
+};
+document.getElementById('clear').onclick=()=>{
+ A=Array(16).fill(0);render();dir.textContent='—';status.textContent='Đã xóa bàn.';
+};
+render();
+</script>
+</body></html>
